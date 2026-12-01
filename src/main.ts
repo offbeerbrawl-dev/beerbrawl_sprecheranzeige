@@ -13,13 +13,15 @@ async function main(): Promise<void> {
   const cfg = loadConfig();
   const server = new OverlayServer(cfg);
   const store = new VoiceStateStore(cfg, (snap) => server.broadcast(snap));
+  server.setTalkHooks({ stats: () => store.stats(), reset: () => store.resetStats() });
 
   await server.listen();
   log(`Overlay: http://127.0.0.1:${cfg.port}/  (als Browserquelle 1920 x 1080 in OBS)`);
+  watchKeys(server, store);
 
   if (demoAt >= 0) {
     const count = Number(args[demoAt + 1]) || 5;
-    startDemo(cfg, store, count);
+    startDemo(cfg, store, count, () => server.showRanking());
     log(`Demo-Modus mit ${count} Korken, ohne Discord. Beenden mit Strg+C.`);
     return;
   }
@@ -47,6 +49,31 @@ async function main(): Promise<void> {
     log('Hinweis: In der Konfiguration steht noch keine Nutzer-ID, alle erscheinen als Gäste. IDs zeigt "npm run who".');
   }
   await session.start();
+}
+
+/** Tasten im Programmfenster: L zeigt die Rangliste, R setzt die Redezeit zurück. */
+function watchKeys(server: OverlayServer, store: VoiceStateStore): void {
+  const input = process.stdin;
+  if (!input.isTTY) return;
+  input.setRawMode(true);
+  input.resume();
+  input.setEncoding("utf8");
+  input.on("data", (key: string) => {
+    if (key === "\u0003") process.exit(0); // Strg+C
+    const k = key.toLowerCase();
+    if (k === "l") {
+      const rows = server.showRanking();
+      log(
+        rows.length
+          ? `Rangliste gezeigt: ${rows.map((r) => `${r.name} ${Math.round(r.share * 100)} %`).join(", ")}`
+          : "Rangliste gezeigt, bisher hat niemand gesprochen.",
+      );
+    } else if (k === "r") {
+      store.resetStats();
+      log("Redezeit zurückgesetzt.");
+    }
+  });
+  log("Tasten in diesem Fenster: L = Labertasche des Abends zeigen, R = Redezeit zurücksetzen, Strg+C = beenden.");
 }
 
 main().catch((err) => {

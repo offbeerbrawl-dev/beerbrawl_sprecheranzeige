@@ -191,3 +191,102 @@ test("Gleicher Zustand wird nicht doppelt gemeldet", () => {
   store.speakingStop("1");
   assert.equal(snaps.length, n);
 });
+
+test("Status: taub geht vor stumm, lokale Stummschaltung zählt nicht", () => {
+  const { store } = setup();
+  const mit = (id: string, name: string, voice_state: VoiceState["voice_state"]): VoiceState => ({
+    ...vs(id, name),
+    voice_state,
+  });
+  store.setChannel("c", [
+    mit("1", "Andy", { self_mute: true }),
+    mit("2", "Jan", { self_mute: true, self_deaf: true }),
+    mit("3", "Marek", { mute: false, deaf: false, self_mute: false, self_deaf: false }),
+    { ...vs("50", "Gast"), mute: true } as VoiceState,
+    mit("51", "Servermute", { mute: true }),
+  ]);
+  const status = Object.fromEntries(store.snapshot().corks.map((c) => [c.id, c.status]));
+  assert.deepEqual(status, { "1": "muted", "2": "deaf", "3": "ok", "50": "ok", "51": "muted" });
+});
+
+test("Statuswechsel wird gemeldet", () => {
+  const { store, snaps } = setup();
+  store.setChannel("c", [vs("1", "Andy")]);
+  const before = snaps.length;
+  store.voiceStateUpdate({ ...vs("1", "Andy"), voice_state: { self_mute: true } });
+  assert.equal(snaps.length, before + 1);
+  assert.equal(snaps.at(-1)!.corks[0]!.status, "muted");
+});
+
+/** Wie setup(), aber mit einer Uhr für die Redezeit. */
+function setupTalk() {
+  const clock = fakeClock();
+  let now = 1_000;
+  const store = new VoiceStateStore(cfg, () => {}, clock.schedule, () => now);
+  const tick = (ms: number) => {
+    now += ms;
+    clock.advance(ms);
+  };
+  return { store, tick };
+}
+
+test("Redezeit: zählt vom Start bis zum Stopp, ohne Nachleuchten, längste zuerst", () => {
+  const { store, tick } = setupTalk();
+  store.setChannel("c", [vs("1", "Andy"), vs("2", "Jan"), vs("50", "Gast")]);
+  store.speakingStart("1");
+  tick(3000);
+  store.speakingStop("1");
+  tick(2000); // Nachleuchten und Pause zählen nicht
+  store.speakingStart("50");
+  tick(9000);
+  store.speakingStop("50");
+  const rows = store.stats();
+  assert.deepEqual(rows.map((r) => [r.id, r.ms]), [["50", 9000], ["1", 3000]]);
+  assert.equal(rows[0]!.share, 0.75);
+  assert.deepEqual(
+    rows.map((r) => [r.name, r.known, r.image, r.color]),
+    [["Gast", false, "gast.png", "#FFFFFF"], ["Andy", true, "andy.png", "#6D9DEB"]],
+  );
+});
+
+test("Redezeit: laufendes Sprechen zählt mit, doppelter Start zählt nicht doppelt", () => {
+  const { store, tick } = setupTalk();
+  store.setChannel("c", [vs("1", "Andy")]);
+  store.speakingStart("1");
+  tick(1000);
+  store.speakingStart("1");
+  tick(1000);
+  assert.equal(store.stats()[0]!.ms, 2000);
+  store.speakingStop("1");
+  store.speakingStop("1");
+  tick(5000);
+  assert.equal(store.stats()[0]!.ms, 2000);
+});
+
+test("Redezeit: bleibt nach Verlassen und Kanalwechsel erhalten, Gehen beendet das Sprechen", () => {
+  const { store, tick } = setupTalk();
+  store.setChannel("c", [vs("1", "Andy"), vs("2", "Jan")]);
+  store.speakingStart("1");
+  tick(4000);
+  store.voiceStateDelete(vs("1", "Andy"));
+  tick(4000);
+  store.speakingStart("2");
+  tick(1000);
+  store.setChannel("d", []);
+  tick(10_000);
+  assert.deepEqual(store.stats().map((r) => [r.id, r.ms]), [["1", 4000], ["2", 1000]]);
+});
+
+test("Redezeit: Bots, Ignorierte und Unbekannte zählen nicht, Zurücksetzen leert", () => {
+  const { store, tick } = setupTalk();
+  store.setChannel("c", [vs("1", "Andy"), vs("99", "BeerBrawl"), vs("7", "Musikbot", { bot: true })]);
+  for (const id of ["1", "99", "7", "nicht-im-kanal"]) store.speakingStart(id);
+  tick(2000);
+  assert.deepEqual(store.stats().map((r) => r.id), ["1"]);
+  store.resetStats();
+  tick(500);
+  assert.deepEqual(store.stats().map((r) => [r.id, r.ms]), [["1", 500]]);
+  store.speakingStop("1");
+  store.resetStats();
+  assert.deepEqual(store.stats(), []);
+});

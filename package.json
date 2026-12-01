@@ -1,6 +1,6 @@
 {
   "name": "beerbrawl-sprecheranzeige",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "OBS-Browserquelle: Kronkorken zeigen, wer im Discord-Sprachkanal spricht",
   "type": "module",

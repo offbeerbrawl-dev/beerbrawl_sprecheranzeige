@@ -22,29 +22,70 @@
     height: 1080px;
     overflow: hidden;
   }
-  .cork, .name {
+
+  /* ---- Korken ---------------------------------------------------------- */
+  /* Der Platz bewegt sich (kommen, gehen, nachrücken), der Korken darin zeigt das Sprechen. */
+  .slot {
     position: absolute;
-    opacity: 0;
-    transition: opacity 200ms ease, left 200ms ease;
-  }
-  .cork.in, .name.in { opacity: 1; }
-  .cork {
     z-index: 1;
+    transition: left 200ms ease;
+  }
+  .slot.on { z-index: 2; }
+  .cork {
     display: block;
+    width: 100%;
     height: auto;
     /* Schweigen: Graustufen, leicht abgedunkelt, Normalgröße */
     filter: grayscale(1) brightness(0.72);
     transform: scale(1);
     /* Vergrößerung aus der Unterkante heraus, damit die Reihe nicht springt */
     transform-origin: 50% 100%;
-    transition: opacity 200ms ease, left 200ms ease, transform 150ms ease, filter 150ms ease;
+    transition: transform 150ms ease, filter 150ms ease;
   }
-  .cork.on {
-    z-index: 2;
+  .slot.on .cork {
     filter: none;
     transform: scale(var(--scale, 1.15));
   }
+
+  /* Kommen und Gehen: Korken ploppt von unten herein und fliegt nach oben weg. */
+  .slot.enter { animation: plop 420ms cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+  .slot.leave { animation: abflug 450ms ease-in both; }
+  @keyframes plop {
+    0% { opacity: 0; transform: translateY(70px) scale(0.3); }
+    60% { opacity: 1; }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes abflug {
+    0% { opacity: 1; transform: translateY(0) rotate(0deg) scale(1); }
+    100% { opacity: 0; transform: translateY(-170px) rotate(28deg) scale(0.6); }
+  }
+  /* "animations": false in der Konfiguration: nur ein- und ausblenden, wie früher. */
+  body.ruhig .slot.enter { animation: einblenden 200ms ease both; }
+  body.ruhig .slot.leave { animation: ausblenden 200ms ease both; }
+  @keyframes einblenden { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes ausblenden { from { opacity: 1; } to { opacity: 0; } }
+
+  /* ---- Stumm und taub -------------------------------------------------- */
+  .badge {
+    position: absolute;
+    z-index: 3;
+    /* Mittig über dem Korken: so ist trotz Überlappung klar, zu wem das Symbol gehört. */
+    left: 31%;
+    top: -16%;
+    width: 38%;
+    height: auto;
+    display: none;
+    filter: drop-shadow(2px 2px 0 #000);
+  }
+  body.status .slot.muted .badge.mic,
+  body.status .slot.deaf .badge.ear { display: block; }
+  .badge .form { fill: #fff; stroke: #000; stroke-width: 2.4; stroke-linejoin: round; paint-order: stroke; }
+  .badge .linie { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; }
+  .badge .rand { fill: none; stroke: #000; stroke-width: 5.4; stroke-linecap: round; }
+
+  /* ---- Gastnamen ------------------------------------------------------- */
   .name {
+    position: absolute;
     z-index: 3;
     box-sizing: border-box;
     padding: 0 4px;
@@ -57,28 +98,98 @@
     line-height: 1.15;
     color: #fff;
     text-shadow: 2px 2px 0 #000, 0 0 3px #000, 0 0 3px #000;
+    opacity: 0;
+    transition: opacity 200ms ease, left 200ms ease;
   }
+  .name.in { opacity: 1; }
+
+  /* ---- Rangliste der Redezeit ------------------------------------------ */
+  #ranking {
+    position: absolute;
+    z-index: 5;
+    left: 24px;
+    width: 600px;
+    box-sizing: border-box;
+    padding: 0 22px 18px;
+    background: #333333;
+    font-family: "Bangers", Impact, sans-serif;
+    letter-spacing: 0.03em;
+    color: #fff;
+    text-shadow: 3px 3px 0 #000;
+    transform: translateX(-680px);
+    transition: transform 350ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  #ranking.in { transform: translateX(0); }
+  #ranking .band {
+    display: flex;
+    height: 14px;
+    margin: 0 -22px 12px;
+  }
+  #ranking .band i { flex: 1; }
+  #ranking h1 {
+    margin: 0 0 10px;
+    font-size: 46px;
+    font-weight: normal;
+    line-height: 1.1;
+  }
+  #ranking .leer { font-size: 30px; }
+  #ranking .zeile {
+    display: grid;
+    grid-template-columns: 38px 58px 1fr 150px;
+    align-items: center;
+    column-gap: 12px;
+    margin-top: 8px;
+    font-size: 30px;
+    line-height: 1;
+  }
+  #ranking .zeile img { width: 58px; height: auto; display: block; }
+  #ranking .zeile .mitte { min-width: 0; }
+  #ranking .zeile .wer { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #ranking .zeile .balken { height: 12px; margin-top: 6px; border: 2px solid #000; box-sizing: border-box; }
+  #ranking .zeile .zahl { text-align: right; white-space: nowrap; }
+  #ranking .zeile .zeit { font-size: 22px; opacity: 0.85; }
+  #ranking .zeile.erster { font-size: 40px; grid-template-columns: 38px 76px 1fr 150px; }
+  #ranking .zeile.erster img { width: 76px; }
+  #ranking .zeile.erster .balken { height: 16px; }
 </style>
 </head>
 <body>
-<div id="stage"></div>
+<div id="stage">
+  <div id="ranking">
+    <div class="band"><i style="background:#F6B511"></i><i style="background:#9BD93F"></i><i style="background:#DF0559"></i><i style="background:#8F5BCB"></i><i style="background:#6D9DEB"></i></div>
+    <h1></h1>
+    <div class="liste"></div>
+  </div>
+</div>
 <script>
   if (new URLSearchParams(location.search).has("hintergrund")) document.body.classList.add("hintergrund");
 
   const stage = document.getElementById("stage");
-  /** id -> { img, label } */
+  const ranking = document.getElementById("ranking");
+  /** id -> { slot, img, label } */
   const shown = new Map();
   let layout = { x: 8, y: 943, size: 145, step: 95, nameSize: 26, nameLift: 6 };
+
+  // Mikro bzw. Kopfhörer, weiß mit schwarzem Rand und durchgestrichen.
+  const STRICH = '<path class="rand" d="M4.5 4.5l15 15"/><path class="linie" d="M4.5 4.5l15 15"/>';
+  const BADGES =
+    '<svg class="badge mic" viewBox="0 0 24 24" aria-hidden="true">' +
+    '<path class="form" d="M12 2.5a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0v-6a3 3 0 0 0-3-3z"/>' +
+    '<path class="form" d="M6 10.5v1a6 6 0 0 0 5 5.9V20H8.5v1.6h7V20H13v-2.6a6 6 0 0 0 5-5.9v-1h-1.7v1a4.3 4.3 0 0 1-8.6 0v-1z"/>' +
+    STRICH + "</svg>" +
+    '<svg class="badge ear" viewBox="0 0 24 24" aria-hidden="true">' +
+    '<path class="form" d="M12 3a8.5 8.5 0 0 0-8.5 8.5V18A2.5 2.5 0 0 0 6 20.5h2.5v-7.5H5.3v-1.5a6.7 6.7 0 0 1 13.4 0V13h-3.2v7.5H18a2.5 2.5 0 0 0 2.5-2.5v-6.5A8.5 8.5 0 0 0 12 3z"/>' +
+    STRICH + "</svg>";
 
   function render(corks) {
     const ids = new Set(corks.map((c) => c.id));
     for (const [id, el] of shown) {
       if (ids.has(id)) continue;
       shown.delete(id);
-      for (const node of [el.img, el.label]) {
-        node.classList.remove("in");
-        setTimeout(() => node.remove(), 220);
-      }
+      el.slot.classList.remove("enter");
+      el.slot.classList.add("leave");
+      el.label.classList.remove("in");
+      setTimeout(() => { el.slot.remove(); el.label.remove(); }, 470);
     }
 
     let guestIndex = 0;
@@ -86,23 +197,27 @@
       let el = shown.get(c.id);
       const left = layout.x + i * layout.step;
       if (!el) {
-        el = { img: document.createElement("img"), label: document.createElement("div") };
-        el.img.className = "cork";
+        const slot = document.createElement("div");
+        slot.className = "slot enter";
+        slot.innerHTML = '<img class="cork" alt="">' + BADGES;
+        el = { slot, img: slot.firstChild, label: document.createElement("div") };
         el.label.className = "name";
-        el.img.style.left = left + "px";
-        stage.append(el.img, el.label);
+        slot.style.left = left + "px";
+        stage.append(slot, el.label);
         shown.set(c.id, el);
         // Erst nach dem ersten Zeichnen einblenden, sonst greift der Übergang nicht.
         requestAnimationFrame(() => requestAnimationFrame(() => {
-          if (shown.get(c.id) === el) { el.img.classList.add("in"); el.label.classList.add("in"); }
+          if (shown.get(c.id) === el) el.label.classList.add("in");
         }));
       }
       const src = "/korken/" + encodeURIComponent(c.image);
       if (el.img.getAttribute("src") !== src) el.img.src = src;
-      el.img.style.left = left + "px";
-      el.img.style.top = layout.y + "px";
-      el.img.style.width = layout.size + "px";
-      el.img.classList.toggle("on", c.speaking);
+      el.slot.style.left = left + "px";
+      el.slot.style.top = layout.y + "px";
+      el.slot.style.width = layout.size + "px";
+      el.slot.classList.toggle("on", c.speaking);
+      el.slot.classList.toggle("muted", c.status === "muted");
+      el.slot.classList.toggle("deaf", c.status === "deaf");
 
       el.label.textContent = c.showName ? c.name : "";
       el.label.style.display = c.showName ? "" : "none";
@@ -119,13 +234,68 @@
     });
   }
 
+  // ---- Rangliste der Redezeit ("Labertasche des Abends") ----
+  let rankingTimer = 0;
+  const zeit = (ms) => {
+    const s = Math.round(ms / 1000);
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  };
+  function showRanking(data) {
+    ranking.querySelector("h1").textContent = data.title;
+    const liste = ranking.querySelector(".liste");
+    liste.textContent = "";
+    if (!data.entries.length) {
+      const leer = document.createElement("div");
+      leer.className = "leer";
+      leer.textContent = "Noch hat keiner was gesagt.";
+      liste.append(leer);
+    }
+    const max = data.entries.length ? data.entries[0].share : 1;
+    data.entries.forEach((e, i) => {
+      const zeile = document.createElement("div");
+      zeile.className = "zeile" + (i === 0 ? " erster" : "");
+      const platz = document.createElement("div");
+      platz.textContent = (i + 1) + ".";
+      const img = document.createElement("img");
+      img.src = "/korken/" + encodeURIComponent(e.image);
+      img.alt = "";
+      const mitte = document.createElement("div");
+      mitte.className = "mitte";
+      const wer = document.createElement("div");
+      wer.className = "wer";
+      wer.textContent = e.name;
+      const balken = document.createElement("div");
+      balken.className = "balken";
+      balken.style.background = e.color;
+      balken.style.width = Math.max(4, Math.round((e.share / max) * 100)) + "%";
+      mitte.append(wer, balken);
+      const zahl = document.createElement("div");
+      zahl.className = "zahl";
+      zahl.textContent = Math.round(e.share * 100) + " % ";
+      const dauer = document.createElement("span");
+      dauer.className = "zeit";
+      dauer.textContent = zeit(e.ms);
+      zahl.append(dauer);
+      zeile.append(platz, img, mitte, zahl);
+      liste.append(zeile);
+    });
+    // Über der Korkenreihe, mit etwas Luft für den vergrößerten Sprecher.
+    ranking.style.bottom = (1080 - layout.y + 40) + "px";
+    ranking.classList.add("in");
+    clearTimeout(rankingTimer);
+    rankingTimer = setTimeout(() => ranking.classList.remove("in"), Math.max(2, data.seconds) * 1000);
+  }
+
   const source = new EventSource("/events");
   source.addEventListener("config", (e) => {
     const cfg = JSON.parse(e.data);
     layout = { ...layout, ...cfg.layout };
     stage.style.setProperty("--scale", cfg.scale);
+    document.body.classList.toggle("status", cfg.showStatus !== false);
+    document.body.classList.toggle("ruhig", cfg.animations === false);
   });
   source.addEventListener("state", (e) => render(JSON.parse(e.data).corks));
+  source.addEventListener("ranking", (e) => showRanking(JSON.parse(e.data)));
   // Brücke weg: leer und durchsichtig. EventSource verbindet sich von selbst neu.
   source.addEventListener("error", () => render([]));
 </script>

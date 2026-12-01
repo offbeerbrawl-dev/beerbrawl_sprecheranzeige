@@ -4,6 +4,9 @@
   "lingerMs": 250,
   "scale": 1.15,
   "showGuestNames": true,
+  "showStatus": true,
+  "animations": true,
+  "ranking": { "title": "Labertasche des Abends", "seconds": 12, "max": 5 },
   "ignore": [],
   "layout": { "x": 8, "y": 943, "size": 145, "step": 95, "max": 10, "nameSize": 26, "nameLift": 6 },
   "guest": {

@@ -1,6 +1,6 @@
 # BeerBrawl Sprecheranzeige
 
-OBS-Browserquelle, die für jede Person im Discord-Sprachkanal einen Kronkorken zeigt. Wer spricht, ist farbig und etwas größer, wer schweigt, ist grau.
+OBS-Browserquelle, die für jede Person im Discord-Sprachkanal einen Kronkorken zeigt. Wer spricht, ist farbig und etwas größer, wer schweigt, ist grau. Wer in Discord stumm oder taub geschaltet ist, bekommt ein Symbol über dem Korken. Korken ploppen beim Kommen herein und fliegen beim Gehen weg. Dazu zählt das Programm die Redezeit und zeigt auf Tastendruck die Rangliste „Labertasche des Abends“.
 
 Ein lokaler Prozess verbindet sich über Discords lokale RPC-Schnittstelle mit der Desktop-App und liefert unter `http://127.0.0.1:4747/` die Overlay-Seite aus. Kein Bot, kein Fremddienst. Hintergrund und Entscheidungen stehen in [PLAN.md](PLAN.md).
 
@@ -10,7 +10,8 @@ Ein lokaler Prozess verbindet sich über Discords lokale RPC-Schnittstelle mit d
 |---|---|
 | Zustandslogik, Server, Overlay, Demo-Modus | fertig, mit Tests und im Demo-Modus angesehen |
 | Korken-Grafiken | erzeugt und angesehen |
-| Anbindung an Discord | läuft seit 2026-11-13 mit dem echten Discord (Anmeldung, Mitglieder, Sprech-Events mit einer Person). Der Test mit mehreren Personen steht aus. |
+| Anbindung an Discord | läuft seit 2026-11-13 mit dem echten Discord (Anmeldung, Mitglieder, Sprech-Events mit einer Person). Test mit mehreren Personen am 2026-11-23 bestanden. |
+| Symbole für stumm und taub, Plopp-Animation, Redezeit-Rangliste | seit 2026-12-01, mit Tests und im Demo-Modus angesehen. Mit dem echten Discord noch nicht ausprobiert. |
 
 ## Einrichtung auf einem neuen PC
 
@@ -43,6 +44,26 @@ In PowerShell braucht die Startdatei den Aufruf-Operator: `& ".\Sprecheranzeige 
 
 `npm run probe` und `npm run who` schreiben nur ins Terminal und liefern keine Seite für OBS aus.
 
+## Während des Streams
+
+Im Programmfenster (das Fenster muss den Fokus haben):
+
+| Taste | Wirkung |
+|---|---|
+| `L` | blendet die Rangliste „Labertasche des Abends“ ein (Redeanteil und Redezeit, Standard 12 Sekunden) |
+| `R` | setzt die Redezeit auf null |
+| `Strg+C` | beendet das Programm |
+
+Dasselbe geht per Adresse, zum Beispiel für eine Stream-Deck-Taste „Website öffnen“ (nur von diesem PC aus erreichbar):
+
+| Adresse | Wirkung |
+|---|---|
+| `http://127.0.0.1:4747/labertasche` | Rangliste einblenden |
+| `http://127.0.0.1:4747/redezeit/reset` | Redezeit zurücksetzen |
+| `http://127.0.0.1:4747/redezeit` | Redezeit als JSON, zum Nachsehen |
+
+Die Redezeit zählt ab dem Programmstart, vom Beginn bis zum Ende des Sprechens (ohne Nachleuchten). Sie bleibt erhalten, wenn jemand den Kanal verlässt oder der Kanal wechselt, und ist nach einem Neustart weg. Bots und Ignorierte zählen nicht.
+
 ## Konfiguration (`config.json`)
 
 | Feld | Bedeutung |
@@ -53,6 +74,9 @@ In PowerShell braucht die Startdatei den Aufruf-Operator: `& ".\Sprecheranzeige 
 | `lingerMs` | Nachleuchten nach dem Sprechen in ms, Standard 250 |
 | `scale` | Vergrößerung beim Sprechen, Standard 1.15 |
 | `showGuestNames` | Discord-Name unter Gast-Korken an oder aus |
+| `showStatus` | Symbol über dem Korken, wenn jemand in Discord stumm (Mikro) oder taub (Kopfhörer) geschaltet ist, Standard an |
+| `animations` | Korken ploppen herein und fliegen weg, Standard an. Aus = nur ein- und ausblenden |
+| `ranking` | Rangliste der Redezeit: `title` (Überschrift), `seconds` (Dauer der Einblendung), `max` (Höchstzahl Personen) |
 | `layout` | `x`, `y`, `size`, `step` (Abstand von Korken zu Korken), `max`, `nameSize`, `nameLift` |
 | `port` | Port der lokalen Seite, Standard 4747 |
 | `korken` | `sourceDir` (SVG-Ordner), `copyTo` (zweite Ablage), `width` |

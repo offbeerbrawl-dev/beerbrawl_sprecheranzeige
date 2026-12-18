@@ -2,6 +2,7 @@ import { createReadStream, existsSync } from "node:fs";
 import http from "node:http";
 import { basename, join } from "node:path";
 import { ROOT, type Config } from "./config.js";
+import type { Emote } from "./emotes.js";
 import type { Snapshot, TalkStat } from "./state.js";
 
 const TYPES: Record<string, string> = {
@@ -64,6 +65,12 @@ export class OverlayServer {
     return entries;
   }
 
+  /** Lässt ein Emoji über dem Korken der Person aufsteigen. */
+  emote(e: Emote): void {
+    const msg = sse("emote", e);
+    for (const c of this.clients) c.write(msg);
+  }
+
   broadcast(snapshot: Snapshot): void {
     this.snapshot = snapshot;
     const msg = sse("state", snapshot);
@@ -110,8 +117,8 @@ export class OverlayServer {
       "Cache-Control": "no-cache",
       Connection: "keep-alive",
     });
-    const { layout, scale, showStatus, animations } = this.cfg;
-    res.write(sse("config", { layout, scale, showStatus, animations }));
+    const { layout, scale, showStatus, animations, emotes } = this.cfg;
+    res.write(sse("config", { layout, scale, showStatus, animations, emotes }));
     res.write(sse("state", this.snapshot));
     this.clients.add(res);
     req.on("close", () => this.clients.delete(res));

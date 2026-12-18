@@ -1,5 +1,9 @@
 import type { Config } from "./config.js";
+import type { Emote } from "./emotes.js";
 import type { VoiceState, VoiceStateStore } from "./state.js";
+
+/** Emojis für die Demo: die drei BeerBrawl-Töne und ein paar Standardtöne. */
+const DEMO_EMOJIS = ["👍", "👎", "🍻", "🦗", "🦆", "🎺", "😂"];
 
 const GUEST_NAMES = ["Zuschauer_42", "Gast mit langem Namen", "xX_Bierkönig_Xx"];
 
@@ -12,6 +16,7 @@ export function startDemo(
   store: VoiceStateStore,
   count: number,
   showRanking: () => void = () => {},
+  emote: (e: Emote) => void = () => {},
 ): void {
   const n = Math.max(1, Math.min(count, cfg.layout.max));
   const guests = n >= 8 ? 2 : n >= 4 ? 1 : 0;
@@ -64,6 +69,22 @@ export function startDemo(
     showRanking();
     setInterval(showRanking, 40_000);
   }, 10_000);
+
+  // Ab und zu ein Emote über einem zufälligen Korken, manchmal zwei schnell hintereinander.
+  if (cfg.emotes.enabled) {
+    const fire = () => {
+      const vs = states[Math.floor(Math.random() * states.length)]!;
+      const times = Math.random() < 0.3 ? 2 : 1;
+      for (let i = 0; i < times; i++) {
+        setTimeout(() => {
+          const name = DEMO_EMOJIS[Math.floor(Math.random() * DEMO_EMOJIS.length)]!;
+          emote({ userId: vs.user.id, emoji: { name, id: null, animated: false } });
+        }, i * 400);
+      }
+      setTimeout(fire, 2500 + Math.random() * 4000);
+    };
+    setTimeout(fire, 3000);
+  }
 
   // Der letzte Gast geht und kommt wieder, damit Ein- und Ausblenden zu sehen sind.
   const last = states[states.length - 1]!;

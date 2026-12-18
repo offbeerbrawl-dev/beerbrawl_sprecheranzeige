@@ -44,6 +44,15 @@ export interface Ranking {
   max: number;
 }
 
+export interface Emotes {
+  /** Soundboard-Emojis über den Korken zeigen (braucht DISCORD_BOT_TOKEN in der .env). */
+  enabled: boolean;
+  /** So lange steigt ein Emote auf (ms). */
+  ms: number;
+  /** Höchstzahl gleichzeitig sichtbarer Emotes pro Korken. */
+  max: number;
+}
+
 export interface Config {
   port: number;
   /** "auto" = Kanal, in dem die Discord-App gerade sitzt, sonst feste Kanal-ID. */
@@ -59,6 +68,8 @@ export interface Config {
   animations: boolean;
   /** Rangliste der Redezeit ("Labertasche des Abends"). */
   ranking: Ranking;
+  /** Emojis der Soundboard-Töne steigen über dem Korken auf. */
+  emotes: Emotes;
   /** Nutzer-IDs, die nie angezeigt werden. */
   ignore: string[];
   guest: { image: string; color: string; source?: string; hideGroup?: string };
@@ -76,6 +87,7 @@ const DEFAULTS: Config = {
   showStatus: true,
   animations: true,
   ranking: { title: "Labertasche des Abends", seconds: 12, max: 5 },
+  emotes: { enabled: true, ms: 2500, max: 3 },
   ignore: [],
   guest: { image: "gast.png", color: "#FFFFFF" },
   people: [],
@@ -95,6 +107,7 @@ export function loadConfig(root = ROOT): Config {
     guest: { ...DEFAULTS.guest, ...raw.guest },
     layout: { ...DEFAULTS.layout, ...raw.layout },
     ranking: { ...DEFAULTS.ranking, ...raw.ranking },
+    emotes: { ...DEFAULTS.emotes, ...raw.emotes },
   };
   cfg.channel = String(cfg.channel || "auto");
   cfg.ignore = cfg.ignore.map(String);

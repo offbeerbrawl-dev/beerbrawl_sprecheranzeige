@@ -1,6 +1,8 @@
 import { join } from "node:path";
-import { ROOT, loadConfig, loadCredentials } from "./config.js";
+import { ROOT, loadConfig, loadCredentials, loadEnv } from "./config.js";
 import { startDemo } from "./demo.js";
+import { EmoteBot } from "./discord/bot.js";
+import { EmoteGate, type RawEffect } from "./emotes.js";
 import { DiscordSession, type ChannelInfo } from "./discord/session.js";
 import { OverlayServer } from "./server.js";
 import { VoiceStateStore, type VoiceState } from "./state.js";
@@ -21,7 +23,7 @@ async function main(): Promise<void> {
 
   if (demoAt >= 0) {
     const count = Number(args[demoAt + 1]) || 5;
-    startDemo(cfg, store, count, () => server.showRanking());
+    startDemo(cfg, store, count, () => server.showRanking(), (e) => server.emote(e));
     log(`Demo-Modus mit ${count} Korken, ohne Discord. Beenden mit Strg+C.`);
     return;
   }
@@ -41,6 +43,8 @@ async function main(): Promise<void> {
   session.on("speaking", (on: boolean, id: string) =>
     on ? store.speakingStart(id) : store.speakingStop(id),
   );
+  const bot = startEmoteBot(cfg, store, server);
+  session.on("channel", (ch: ChannelInfo | null) => bot?.setPreferredChannel(ch?.id ?? null));
   session.on("fatal", (err: Error) => {
     console.error(`\n${err.message}\n`);
     process.exit(1);
@@ -49,6 +53,40 @@ async function main(): Promise<void> {
     log('Hinweis: In der Konfiguration steht noch keine Nutzer-ID, alle erscheinen als Gäste. IDs zeigt "npm run who".');
   }
   await session.start();
+}
+
+/** Startet den Emote-Bot, wenn ein Bot-Token in der .env steht. */
+function startEmoteBot(
+  cfg: ReturnType<typeof loadConfig>,
+  store: VoiceStateStore,
+  server: OverlayServer,
+): EmoteBot | null {
+  if (!cfg.emotes.enabled) return null;
+  const token = loadEnv().DISCORD_BOT_TOKEN;
+  if (!token) {
+    log("Hinweis: Kein DISCORD_BOT_TOKEN in der .env, Emotes sind aus. Anleitung im README.");
+    return null;
+  }
+  const bot = new EmoteBot({
+    token,
+    fallbackUserIds: cfg.people.map((p) => p.discordId).filter(Boolean),
+    log,
+  });
+  const gate = new EmoteGate({
+    max: cfg.emotes.max,
+    ms: cfg.emotes.ms,
+    visible: (id) => store.snapshot().corks.some((c) => c.id === id),
+  });
+  // Der eigene Bot bekommt nie einen Korken.
+  bot.on("ready", (id: string) => {
+    if (!cfg.ignore.includes(id)) cfg.ignore.push(id);
+  });
+  bot.on("effect", (raw: RawEffect) => {
+    const e = gate.accept(raw, bot.channelId);
+    if (e) server.emote(e);
+  });
+  void bot.start();
+  return bot;
 }
 
 /** Tasten im Programmfenster: L zeigt die Rangliste, R setzt die Redezeit zurück. */

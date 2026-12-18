@@ -1,8 +1,8 @@
 # BeerBrawl Sprecheranzeige
 
-OBS-Browserquelle, die für jede Person im Discord-Sprachkanal einen Kronkorken zeigt. Wer spricht, ist farbig und etwas größer, wer schweigt, ist grau. Wer in Discord stumm oder taub geschaltet ist, bekommt ein Symbol über dem Korken. Korken ploppen beim Kommen herein und fliegen beim Gehen weg. Dazu zählt das Programm die Redezeit und zeigt auf Tastendruck die Rangliste „Labertasche des Abends“.
+OBS-Browserquelle, die für jede Person im Discord-Sprachkanal einen Kronkorken zeigt. Wer spricht, ist farbig und etwas größer, wer schweigt, ist grau. Wer in Discord stumm oder taub geschaltet ist, bekommt ein Symbol über dem Korken. Korken ploppen beim Kommen herein und fliegen beim Gehen weg. Dazu zählt das Programm die Redezeit und zeigt auf Tastendruck die Rangliste „Labertasche des Abends“. Spielt jemand einen Soundboard-Ton, steigt dessen Emoji über seinem Korken auf (Emotes).
 
-Ein lokaler Prozess verbindet sich über Discords lokale RPC-Schnittstelle mit der Desktop-App und liefert unter `http://127.0.0.1:4747/` die Overlay-Seite aus. Kein Bot, kein Fremddienst. Hintergrund und Entscheidungen stehen in [PLAN.md](PLAN.md).
+Ein lokaler Prozess verbindet sich über Discords lokale RPC-Schnittstelle mit der Desktop-App und liefert unter `http://127.0.0.1:4747/` die Overlay-Seite aus. Für die Emotes sitzt zusätzlich ein eigener Discord-Bot stumm und taub im selben Sprachkanal, denn Soundboard-Effekte meldet Discord nur Teilnehmern des Kanals. Ohne Bot-Token läuft alles andere wie gehabt. Hintergrund und Entscheidungen stehen in [PLAN.md](PLAN.md).
 
 ## Stand
 
@@ -12,10 +12,11 @@ Ein lokaler Prozess verbindet sich über Discords lokale RPC-Schnittstelle mit d
 | Korken-Grafiken | erzeugt und angesehen |
 | Anbindung an Discord | läuft seit 2026-11-13 mit dem echten Discord (Anmeldung, Mitglieder, Sprech-Events mit einer Person). Test mit mehreren Personen am 2026-11-23 bestanden. |
 | Symbole für stumm und taub, Plopp-Animation, Redezeit-Rangliste | seit 2026-12-01, mit Tests und im Demo-Modus angesehen. Mit dem echten Discord noch nicht ausprobiert. |
+| Emotes (Emoji der Soundboard-Töne über dem Korken) | seit 2026-12-18 auf Branch `feature/emotes`, mit Tests. Empfang der Effekte am 2026-12-18 mit dem echten Discord geprüft. |
 
 ## Einrichtung auf einem neuen PC
 
-Voraussetzungen: Windows, Discord-Desktop-App, [Node.js](https://nodejs.org) ab Version 20.
+Voraussetzungen: Windows, Discord-Desktop-App, [Node.js](https://nodejs.org) ab Version 22.12 (die Sprachverbindung des Bots braucht das).
 
 1. Repo klonen.
 2. `.env.example` nach `.env` kopieren, Client-ID und Client-Secret der Discord-App „BeerBrawl Sprecheranzeige“ eintragen. Die Werte stehen im Discord Developer Portal des BeerBrawl-Kontos.
@@ -23,6 +24,7 @@ Voraussetzungen: Windows, Discord-Desktop-App, [Node.js](https://nodejs.org) ab 
 4. Im Developer Portal muss unter OAuth2 die Redirect-URI `http://localhost` stehen. Steht dort etwas anderes, denselben Wert als `DISCORD_REDIRECT_URI` in die `.env` schreiben. Beide müssen Zeichen für Zeichen gleich sein.
 5. `Sprecheranzeige starten.bat` doppelklicken. Der erste Start installiert die Abhängigkeiten, legt `config.json` aus der Vorlage an und fragt in Discord einmal nach der Freigabe.
 6. Nutzer-IDs eintragen, siehe unten.
+7. Für Emotes: Bot einrichten, siehe „Emotes“.
 
 `.env`, `.token-cache.json` und `config.json` bleiben lokal und stehen in `.gitignore`.
 
@@ -64,6 +66,21 @@ Dasselbe geht per Adresse, zum Beispiel für eine Stream-Deck-Taste „Website �
 
 Die Redezeit zählt ab dem Programmstart, vom Beginn bis zum Ende des Sprechens (ohne Nachleuchten). Sie bleibt erhalten, wenn jemand den Kanal verlässt oder der Kanal wechselt, und ist nach einem Neustart weg. Bots und Ignorierte zählen nicht.
 
+## Emotes
+
+Spielt jemand im Sprachkanal einen Soundboard-Ton, steigt das Emoji des Tons etwa 2,5 Sekunden lang über seinem Korken auf. Das gilt für alle Töne mit Emoji: die eigenen BeerBrawl-Töne („Daumen hoch“ 👍, „Daumen runter“ 👎, „Bier“ 🍻) genauso wie Standardtöne wie „Cricket“ 🦗. Eigene Server-Emojis erscheinen als Bild von `cdn.discordapp.com`. Töne ohne Emoji zeigen nichts. Pro Korken sind höchstens drei Emotes gleichzeitig zu sehen.
+
+Einrichtung (einmalig):
+
+1. Im [Discord Developer Portal](https://discord.com/developers/applications) eine Anwendung für den Bot anlegen (bei uns „BeerBrawl Korken“), unter „Bot“ den Token erzeugen.
+2. Den Token in die `.env` schreiben: `DISCORD_BOT_TOKEN=...`. Er gehört nie ins Repo und nie in einen Chat.
+3. Den Bot auf den Server einladen: OAuth2 → URL Generator, Scope `bot`, Rechte „View Channels“ und „Connect“. Privilegierte Intents braucht er nicht.
+4. Die Sprecheranzeige neu starten. In der Konsole steht „Emote-Bot angemeldet“ und „Emote-Bot geht in …“.
+
+Der Bot folgt dem Sprachkanal, in dem die Discord-App auf diesem PC sitzt. Ist die App nicht verbunden, nimmt er den Kanal der ersten Person aus `people`, die gerade in einem Sprachkanal ist. Er bekommt nie einen Korken.
+
+Eigene Töne mit Emoji legt man in Discord unter Servereinstellungen → Soundboard an.
+
 ## Konfiguration (`config.json`)
 
 | Feld | Bedeutung |
@@ -76,6 +93,7 @@ Die Redezeit zählt ab dem Programmstart, vom Beginn bis zum Ende des Sprechens 
 | `showGuestNames` | Discord-Name unter Gast-Korken an oder aus |
 | `showStatus` | Symbol über dem Korken, wenn jemand in Discord stumm (Mikro) oder taub (Kopfhörer) geschaltet ist, Standard an |
 | `animations` | Korken ploppen herein und fliegen weg, Standard an. Aus = nur ein- und ausblenden |
+| `emotes` | Emotes: `enabled` (an/aus, Standard an), `ms` (Dauer in Millisekunden, Standard 2500), `max` (gleichzeitig pro Korken, Standard 3). Fehlt der Eintrag, gelten die Standardwerte. |
 | `ranking` | Rangliste der Redezeit: `title` (Überschrift), `seconds` (Dauer der Einblendung), `max` (Höchstzahl Personen) |
 | `layout` | `x`, `y`, `size`, `step` (Abstand von Korken zu Korken), `max`, `nameSize`, `nameLift` |
 | `port` | Port der lokalen Seite, Standard 4747 |
@@ -113,6 +131,9 @@ Die PNGs liegen im Repo, damit ein neuer PC ohne die SVGs auskommt.
 | „Port 4747 ist belegt“ | Die Sprecheranzeige läuft schon, oder ein anderes Programm nutzt den Port. Dann `port` ändern und die URL in OBS anpassen. |
 | Overlay leer | Kein Sprachkanal, Discord aus, oder die Sprecheranzeige läuft nicht. So gewollt. |
 | Alle erscheinen als weiße Gäste | In `config.json` fehlen die Nutzer-IDs. |
+| „Kein DISCORD_BOT_TOKEN in der .env, Emotes sind aus“ | Bot-Token fehlt. Siehe „Emotes“. |
+| „Emote-Bot: Anmeldung gescheitert“ | Token falsch oder zurückgesetzt. Im Developer Portal neu erzeugen und in die `.env` schreiben. |
+| Bot sitzt im Kanal, Emotes erscheinen nicht | Nur Personen mit Korken bekommen Emotes, und nur Töne mit Emoji. Reaktionen im Text-Chat zählen nicht. |
 | Jemand bleibt grau, obwohl er redet | Die Person ist in Discord stumm, oder Discord erkennt die Sprache nicht (Empfindlichkeit, Push-to-Talk). Es gilt allein, was Discord meldet. |
 
 ## Offene Punkte aus dem Machbarkeitstest (AP1)
@@ -138,10 +159,12 @@ src/state.ts            Zustand: wer ist im Kanal, wer spricht, Nachleuchten, Re
 src/discord/ipc.ts      Named Pipe, Rahmung, Befehle und Events
 src/discord/auth.ts     Freigabe, Token speichern und erneuern
 src/discord/session.ts  Abos, Kanalwechsel, Neuverbindung
+src/discord/bot.ts      Emote-Bot: sitzt im Sprachkanal, empfängt Soundboard-Effekte
+src/emotes.ts           Welche Effekte als Emote erscheinen (Kanal, Emoji, Begrenzung)
 src/server.ts           HTTP und Server-Sent Events
 src/demo.ts             Demo-Modus
 src/probe.ts            Machbarkeitstest und "who"
 overlay/index.html      Die Seite für OBS
 scripts/korken.mjs      Korken-Bilder erzeugen
-test/                   Tests für Zustand und Discord-Anbindung
+test/                   Tests für Zustand, Discord-Anbindung und Emotes
 ```

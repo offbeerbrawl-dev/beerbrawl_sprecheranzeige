@@ -6,6 +6,7 @@
   "showGuestNames": true,
   "showStatus": true,
   "animations": true,
+  "emotes": { "enabled": true, "ms": 2500, "max": 3 },
   "ranking": { "title": "Labertasche des Abends", "seconds": 12, "max": 5 },
   "ignore": [],
   "layout": { "x": 8, "y": 943, "size": 145, "step": 95, "max": 10, "nameSize": 26, "nameLift": 6 },

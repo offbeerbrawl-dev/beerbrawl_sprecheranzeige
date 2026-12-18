@@ -5,7 +5,7 @@
   "description": "OBS-Browserquelle: Kronkorken zeigen, wer im Discord-Sprachkanal spricht",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12"
   },
   "scripts": {
     "build": "tsc -p .",
@@ -13,11 +13,13 @@
     "demo": "npm run build && node dist/src/main.js --demo",
     "probe": "npm run build && node dist/src/probe.js",
     "who": "npm run build && node dist/src/probe.js --who",
-    "test": "npm run build && node --test dist/test/",
+    "test": "npm run build && node --test \"dist/test/*.test.js\"",
     "korken": "node scripts/korken.mjs"
   },
   "dependencies": {
-    "@fontsource/bangers": "^5.0.0"
+    "@discordjs/voice": "^0.19.2",
+    "@fontsource/bangers": "^5.0.0",
+    "discord.js": "^14.28.1"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",

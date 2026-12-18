@@ -83,6 +83,42 @@
   .badge .linie { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; }
   .badge .rand { fill: none; stroke: #000; stroke-width: 5.4; stroke-linecap: round; }
 
+  /* ---- Emotes (Soundboard-Emojis) ----------------------------------- */
+  /* Steigen mittig über dem Korken auf und blenden aus. */
+  .slot.emoting { z-index: 4; }
+  .emote {
+    position: absolute;
+    z-index: 4;
+    left: 50%;
+    bottom: 70%;
+    width: var(--emote-size, 90px);
+    height: var(--emote-size, 90px);
+    margin-left: calc(var(--emote-size, 90px) / -2);
+    font-family: "Segoe UI Emoji", "Noto Color Emoji", "Apple Color Emoji", sans-serif;
+    font-size: calc(var(--emote-size, 90px) * 0.82);
+    line-height: var(--emote-size, 90px);
+    text-align: center;
+    object-fit: contain;
+    pointer-events: none;
+    filter: drop-shadow(2px 2px 0 #000) drop-shadow(0 0 2px #000);
+    animation: aufsteigen var(--emote-ms, 2500ms) ease-out both;
+  }
+  @keyframes aufsteigen {
+    0% { opacity: 0; transform: translate(var(--dx, 0px), 30px) scale(0.4); }
+    12% { opacity: 1; transform: translate(var(--dx, 0px), -10px) scale(1.15); }
+    20% { transform: translate(var(--dx, 0px), -25px) scale(1); }
+    70% { opacity: 1; }
+    100% { opacity: 0; transform: translate(var(--dx, 0px), -190px) scale(1); }
+  }
+  /* "animations": false: nur ein- und ausblenden. */
+  body.ruhig .emote { animation-name: emote-ruhig; animation-timing-function: linear; }
+  @keyframes emote-ruhig {
+    0% { opacity: 0; transform: translate(var(--dx, 0px), -40px); }
+    12% { opacity: 1; transform: translate(var(--dx, 0px), -40px); }
+    80% { opacity: 1; transform: translate(var(--dx, 0px), -40px); }
+    100% { opacity: 0; transform: translate(var(--dx, 0px), -40px); }
+  }
+
   /* ---- Gastnamen ------------------------------------------------------- */
   .name {
     position: absolute;
@@ -169,6 +205,7 @@
   /** id -> { slot, img, label } */
   const shown = new Map();
   let layout = { x: 8, y: 943, size: 145, step: 95, nameSize: 26, nameLift: 6 };
+  let emotes = { enabled: true, ms: 2500, max: 3 };
 
   // Mikro bzw. Kopfhörer, weiß mit schwarzem Rand und durchgestrichen.
   const STRICH = '<path class="rand" d="M4.5 4.5l15 15"/><path class="linie" d="M4.5 4.5l15 15"/>';
@@ -234,6 +271,38 @@
     });
   }
 
+  // ---- Emotes: Emoji eines Soundboard-Tons steigt über dem Korken auf ----
+  function showEmote(e) {
+    if (!emotes.enabled || !e || !e.emoji) return;
+    const el = shown.get(e.userId);
+    if (!el) return;
+    // Höchstens emotes.max gleichzeitig pro Korken: das älteste macht Platz.
+    const running = el.slot.querySelectorAll(".emote");
+    for (let i = 0; i <= running.length - Math.max(1, emotes.max); i++) running[i].remove();
+
+    let node;
+    if (e.emoji.id && /^\d+$/.test(e.emoji.id)) {
+      node = document.createElement("img");
+      node.alt = "";
+      node.src = "https://cdn.discordapp.com/emojis/" + e.emoji.id + (e.emoji.animated ? ".gif" : ".png") + "?size=128";
+    } else if (e.emoji.name) {
+      node = document.createElement("div");
+      node.textContent = e.emoji.name;
+    } else return;
+    node.className = "emote";
+    const size = Math.round(layout.size * 0.62);
+    node.style.setProperty("--emote-size", size + "px");
+    node.style.setProperty("--emote-ms", Math.max(500, emotes.ms) + "ms");
+    // Leicht versetzt, damit mehrere Emotes nicht genau übereinander liegen.
+    node.style.setProperty("--dx", Math.round((Math.random() - 0.5) * layout.size * 0.5) + "px");
+    el.slot.append(node);
+    el.slot.classList.add("emoting");
+    node.addEventListener("animationend", () => {
+      node.remove();
+      if (!el.slot.querySelector(".emote")) el.slot.classList.remove("emoting");
+    });
+  }
+
   // ---- Rangliste der Redezeit ("Labertasche des Abends") ----
   let rankingTimer = 0;
   const zeit = (ms) => {
@@ -293,9 +362,11 @@
     stage.style.setProperty("--scale", cfg.scale);
     document.body.classList.toggle("status", cfg.showStatus !== false);
     document.body.classList.toggle("ruhig", cfg.animations === false);
+    if (cfg.emotes) emotes = { ...emotes, ...cfg.emotes };
   });
   source.addEventListener("state", (e) => render(JSON.parse(e.data).corks));
   source.addEventListener("ranking", (e) => showRanking(JSON.parse(e.data)));
+  source.addEventListener("emote", (e) => showEmote(JSON.parse(e.data)));
   // Brücke weg: leer und durchsichtig. EventSource verbindet sich von selbst neu.
   source.addEventListener("error", () => render([]));
 </script>
